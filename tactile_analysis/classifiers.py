@@ -173,8 +173,13 @@ class GRUClassifier:
         lr: float = 1e-3,
         device: str = "cpu",
     ):
-        import torch
-        import torch.nn as nn
+        try:
+            import torch
+            import torch.nn as nn
+        except ModuleNotFoundError as exc:
+            raise ImportError(
+                "GRUClassifier 需要安装 PyTorch；当前环境缺少 `torch`。"
+            ) from exc
 
         self.device = torch.device(device)
         self.scaler = FeatureScaler()
@@ -227,9 +232,9 @@ class GRUClassifier:
         var_      = p.reshape(N, -1).var(1)
         rows = np.arange(H).reshape(1, -1, 1)
         cols = np.arange(W).reshape(1, 1, -1)
-        denom = total.reshape(N, 1, 1) + 1e-8
-        cop_r = (p * rows).sum((1, 2)) / total
-        cop_c = (p * cols).sum((1, 2)) / total
+        denom = total + 1e-8
+        cop_r = (p * rows).sum((1, 2)) / denom
+        cop_c = (p * cols).sum((1, 2)) / denom
         lr_imb = (p[:, :, :W//2].sum((1,2)) - p[:, :, W//2:].sum((1,2))) / (total + 1e-8)
         fb_imb = (p[:, :H//2, :].sum((1,2)) - p[:, H//2:, :].sum((1,2))) / (total + 1e-8)
         left  = p[:, :, :W//2].sum((1,2))

@@ -154,7 +154,13 @@ def slice_windows(
         labels:      (N,)  每个窗口取最后一帧标签
     """
     T = len(demo.timestamp)
+    H, W = demo.thumb.shape[1:]
     thumb_wins, index_wins, labels = [], [], []
+
+    if T < window_size:
+        empty = np.empty((0, window_size, H, W), dtype=demo.thumb.dtype)
+        empty_labels = np.empty((0,), dtype=np.int64) if demo.frame_labels is not None else None
+        return empty, empty.copy(), empty_labels
 
     for start in range(0, T - window_size + 1, stride):
         end = start + window_size
@@ -186,15 +192,24 @@ def build_dataset(
         if resample:
             demo = resample_demo(demo)
         t, i, l = slice_windows(demo, window_size, stride)
+        if t.shape[0] == 0:
+            print(f"[WARN] 跳过 {demo.demo_id}: 长度不足以切出窗口")
+            continue
         all_thumb.append(t)
         all_index.append(i)
         if l is not None:
             all_labels.append(l)
 
+    if not all_thumb:
+        raise ValueError("没有可用窗口，请检查演示长度或 window_size 设置")
+
     thumb  = np.concatenate(all_thumb,  axis=0)
     index  = np.concatenate(all_index,  axis=0)
     labels = np.concatenate(all_labels, axis=0) if all_labels else None
 
-    print(f"数据集: {thumb.shape[0]} 个窗口，标签分布: "
-          + str({LABEL_NAMES[k]: int(v) for k, v in zip(*np.unique(labels, return_counts=True))}))
+    if labels is None:
+        print(f"数据集: {thumb.shape[0]} 个窗口，无标签")
+    else:
+        print(f"数据集: {thumb.shape[0]} 个窗口，标签分布: "
+              + str({LABEL_NAMES[k]: int(v) for k, v in zip(*np.unique(labels, return_counts=True))}))
     return thumb, index, labels
